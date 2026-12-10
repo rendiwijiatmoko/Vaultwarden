@@ -1047,6 +1047,7 @@ private enum AutoFillPasswordGeneration {
     private static let lower = Array("abcdefghijkmnopqrstuvwxyz")
     private static let digits = Array("23456789")
     private static let special = Array("!@#$%^&*()-_=+")
+    /// Only used for username suggestions, never for passphrases.
     private static let words = [
         "amber", "atlas", "bamboo", "breeze", "canyon", "cedar", "comet", "coral",
         "ember", "falcon", "forest", "harbor", "indigo", "jungle", "lantern", "maple",
@@ -1195,9 +1196,11 @@ private enum AutoFillPasswordGeneration {
         return String(output)
     }
 
+    /// EFF-wordlist passphrase from the SDK. If generation fails, offer a strong
+    /// random password instead of a passphrase from the small username wordlist.
     private static func passphrase() -> String {
-        var generator = SystemRandomNumberGenerator()
-        return (0..<5).compactMap { _ in words.randomElement(using: &generator) }.joined(separator: "-")
+        (try? SecurePassphrase.generate(wordCount: SecurePassphrase.defaultWordCount))
+            ?? strongPassword(rules: nil)
     }
 }
 
