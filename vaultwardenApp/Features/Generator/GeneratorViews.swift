@@ -21,7 +21,7 @@ struct GeneratorView: View {
     @State private var useUppercase = true
     @State private var useNumbers = true
     @State private var useSymbols = true
-    @State private var wordCount = 4
+    @State private var wordCount = SecurePassphrase.defaultWordCount
     @State private var separator = "-"
     @State private var capitalize = false
     @State private var includeNumber = true
@@ -222,7 +222,7 @@ struct GeneratorView: View {
 
     private var passphraseOptions: some View {
         VStack(spacing: 17) {
-            Stepper(L10n.format("Words: %lld", wordCount), value: $wordCount, in: 3...8)
+            Stepper(L10n.format("Words: %lld", wordCount), value: $wordCount, in: 3...10)
             HStack {
                 Text("Separator")
                 Spacer()
@@ -249,17 +249,29 @@ struct GeneratorView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var strength: GeneratedSecretStrength {
+        let bits = mode == .passphrase
+            ? SecurePassphrase.entropyBits(wordCount: wordCount)
+            : PasswordGenerator.passwordEntropyBits(
+                length: Int(length), uppercase: useUppercase, numbers: useNumbers, symbols: useSymbols
+            )
+        return GeneratedSecretStrength(entropyBits: bits)
+    }
+
     private var strengthText: String {
-        if mode == .passphrase { return L10n.string(wordCount >= 5 ? "Strong" : "Good") }
-        if length >= 20 && useNumbers && useSymbols { return L10n.string("Strong") }
-        if length >= 14 { return L10n.string("Good") }
-        return L10n.string("Weak")
+        switch strength {
+        case .weak: L10n.string("Weak")
+        case .good: L10n.string("Good")
+        case .strong: L10n.string("Strong")
+        }
     }
 
     private var strengthColor: Color {
-        if mode == .passphrase { return wordCount >= 5 ? .vaultGreen : .vaultYellow }
-        if length >= 20 && useNumbers && useSymbols { return .vaultGreen }
-        return length >= 14 ? .vaultYellow : .vaultRed
+        switch strength {
+        case .weak: .vaultRed
+        case .good: .vaultYellow
+        case .strong: .vaultGreen
+        }
     }
 
     private func regenerate(recordCurrentValue: Bool = false) {
