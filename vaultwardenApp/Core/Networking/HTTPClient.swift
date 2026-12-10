@@ -117,3 +117,15 @@ nonisolated enum FormURLEncoder {
             .replacingOccurrences(of: "%20", with: "+") ?? ""
     }
 }
+
+/// File transfer URLs are supplied by the server. Never follow them over cleartext,
+/// even though the payload itself is end-to-end encrypted: the URL carries access
+/// signatures, and cleartext allows tampering with or withholding the ciphertext.
+nonisolated enum SecureTransferURL {
+    static func resolve(_ value: String, relativeTo baseURL: URL? = nil) -> URL? {
+        guard let url = URL(string: value, relativeTo: baseURL)?.absoluteURL,
+              url.scheme?.lowercased() == "https",
+              url.host?.isEmpty == false else { return nil }
+        return url
+    }
+}

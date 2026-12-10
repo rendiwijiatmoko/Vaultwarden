@@ -861,7 +861,7 @@ struct DefaultVaultwardenService: VaultwardenService {
                     contentType: "multipart/form-data; boundary=\(multipart.boundary)"
                 )
             case 1:
-                guard let url = URL(string: upload.url), url.scheme?.hasPrefix("http") == true else {
+                guard let url = SecureTransferURL.resolve(upload.url) else {
                     throw VaultwardenServiceError.unsupportedFileUpload
                 }
                 var request = URLRequest(url: url)
@@ -942,7 +942,7 @@ struct DefaultVaultwardenService: VaultwardenService {
                     contentType: "multipart/form-data; boundary=\(multipart.boundary)"
                 )
             case 1:
-                guard let url = URL(string: upload.url), url.scheme == "https" else {
+                guard let url = SecureTransferURL.resolve(upload.url) else {
                     throw VaultwardenServiceError.unsupportedFileUpload
                 }
                 var request = URLRequest(url: url)
@@ -994,8 +994,9 @@ struct DefaultVaultwardenService: VaultwardenService {
             path: "api/ciphers/\(cipherID)/attachment/\(attachment.id)"
         )
         let access = try BitwardenJSONDecoder.make().decode(AttachmentDownloadResponseDTO.self, from: accessData)
-        guard let url = URL(string: access.url, relativeTo: session.serverURL)?.absoluteURL,
-              url.scheme == "https" else { throw VaultwardenServiceError.missingAttachment }
+        guard let url = SecureTransferURL.resolve(access.url, relativeTo: session.serverURL) else {
+            throw VaultwardenServiceError.missingAttachment
+        }
         let (encryptedURL, response) = try await httpClient.download(for: URLRequest(url: url))
         try validate(response: response, data: Data())
         let credentials = try sessionStore.load(reference: session.tokenReference)
@@ -1046,7 +1047,7 @@ struct DefaultVaultwardenService: VaultwardenService {
             body: passwordBody
         )
         guard let access = try? BitwardenJSONDecoder.make().decode(SendFileDownloadResponseDTO.self, from: accessData),
-              let downloadURL = URL(string: access.url, relativeTo: session.serverURL)?.absoluteURL else {
+              let downloadURL = SecureTransferURL.resolve(access.url, relativeTo: session.serverURL) else {
             throw VaultwardenServiceError.invalidFileSendResponse
         }
         var request = URLRequest(url: downloadURL)
