@@ -8,6 +8,7 @@ final class AppStore: ObservableObject {
     private let vaultwardenService: any VaultwardenService
     private let syncEngine: VaultSyncEngine
     private let loginApprovalAuthenticator: @MainActor @Sendable () async -> Bool
+    private let sensitiveActionAuthenticator: @MainActor @Sendable (String, Bool) async -> Bool
     private var retryTask: Task<Void, Never>?
     private var lockTask: Task<Void, Never>?
     private var remoteCiphers: [UUID: RemoteCipherState] = [:]
@@ -71,10 +72,14 @@ final class AppStore: ObservableObject {
         settingsDefaults: UserDefaults = .standard,
         loginApprovalAuthenticator: @escaping @MainActor @Sendable () async -> Bool = {
             await BiometricAuthenticator.authenticate(reason: "Approve access to your vault on another device", allowPasscode: false)
+        },
+        sensitiveActionAuthenticator: @escaping @MainActor @Sendable (String, Bool) async -> Bool = { reason, allowPasscode in
+            await BiometricAuthenticator.authenticateForSensitiveAction(reason: reason, allowPasscode: allowPasscode)
         }
     ) {
         self.settingsDefaults = settingsDefaults
         self.loginApprovalAuthenticator = loginApprovalAuthenticator
+        self.sensitiveActionAuthenticator = sensitiveActionAuthenticator
         self.vaultwardenService = vaultwardenService
         syncEngine = VaultSyncEngine(service: vaultwardenService)
         if let data = settingsDefaults.data(forKey: Self.settingsStorageKey),
@@ -1060,6 +1065,19 @@ final class AppStore: ObservableObject {
         }
         backgroundedAt = nil
         await flushPendingMutations(refreshVault: !isLocked, showDeferredNotice: false)
+    }
+
+    /// Gate for revealing or copying a secret in the vault UI. Honors
+    /// "Authenticate before reveal or copy" and rejects the result if the vault
+    /// was locked or the account changed while the prompt was showing.
+    func authorizeSensitiveAction(reason: String) async -> Bool {
+        guard !isLocked, authenticatedSession != nil else { return false }
+        guard settings.requireBiometricForSensitiveActions else { return true }
+        let generation = vaultGeneration
+        let session = authenticatedSession?.tokenReference
+        guard await sensitiveActionAuthenticator(reason, settings.devicePasscodeFallback) else { return false }
+        return !isLocked && generation == vaultGeneration
+            && session != nil && session == authenticatedSession?.tokenReference
     }
 
     func lock(requestAutomaticUnlock: Bool = true) {

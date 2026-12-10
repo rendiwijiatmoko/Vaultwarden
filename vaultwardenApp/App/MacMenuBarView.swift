@@ -276,11 +276,7 @@ struct MacMenuBarView: View {
         copying = true
         Task { @MainActor in
             defer { copying = false }
-            if store.settings.requireBiometricForSensitiveActions {
-                guard await BiometricAuthenticator.authenticate(
-                    reason: "Copy vault credential", allowPasscode: store.settings.devicePasscodeFallback
-                ) else { return }
-            }
+            guard await store.authorizeSensitiveAction(reason: "Copy vault credential") else { return }
             // Re-resolve after authentication: locking, account or permissions may have changed.
             guard !store.isLocked, store.isAuthenticated,
                   selectedItemID == itemID, tab == .vault,

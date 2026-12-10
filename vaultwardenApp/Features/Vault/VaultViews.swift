@@ -1188,9 +1188,9 @@ struct VaultItemDetailView: View {
                             if !card.number.isEmpty {
                                 SecretFieldRow(
                                     title: "Number",
-                                    value: revealCardNumber ? card.number : card.maskedNumber,
-                                    revealed: true,
-                                    copyValue: card.number
+                                    value: card.number,
+                                    revealed: revealCardNumber,
+                                    maskedValue: card.maskedNumber
                                 ) {
                                     revealCardNumber.toggle()
                                 }
@@ -1986,25 +1986,55 @@ private struct PasswordHistoryRow: View {
     }
 }
 
+/// Rows with a reveal toggle hold secrets: revealing and copying them go through
+/// `AppStore.authorizeSensitiveAction`. Hiding never requires authentication.
 private struct SecretFieldRow: View {
+    @EnvironmentObject private var store: AppStore
     let title: String
     let value: String
     let revealed: Bool
     var copyValue: String? = nil
+    /// Shown instead of bullets while concealed, e.g. a card number's last digits.
+    var maskedValue: String? = nil
     var toggleReveal: (() -> Void)?
     var localizesTitle = true
 
+    private var displayedTitle: String { localizesTitle ? L10n.string(title) : title }
+    private var isSecret: Bool { toggleReveal != nil }
+
+    private func concealedText(bulletCount: Int) -> String {
+        maskedValue ?? String(repeating: "•", count: bulletCount)
+    }
+
+    private func requestToggle() {
+        guard let toggleReveal else { return }
+        guard !revealed else {
+            toggleReveal()
+            return
+        }
+        Task { @MainActor in
+            guard await store.authorizeSensitiveAction(reason: "Reveal vault secret") else { return }
+            toggleReveal()
+        }
+    }
+
+    private var authorizeCopy: (() async -> Bool)? {
+        guard isSecret else { return nil }
+        let store = store
+        return { await store.authorizeSensitiveAction(reason: "Copy vault secret") }
+    }
+
     var body: some View {
         #if os(macOS)
-        MacDetailRow(title: localizesTitle ? L10n.string(title) : title) {
+        MacDetailRow(title: displayedTitle) {
             HStack(spacing: 8) {
-                Text(revealed ? value : String(repeating: "•", count: 12))
+                Text(revealed ? value : concealedText(bulletCount: 12))
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                if let toggleReveal {
-                    Button(action: toggleReveal) {
+                if toggleReveal != nil {
+                    Button(action: requestToggle) {
                         Image(systemName: revealed ? "eye.slash" : "eye")
                     }
                     .buttonStyle(.plain)
@@ -2012,30 +2042,35 @@ private struct SecretFieldRow: View {
                     .accessibilityLabel(revealed ? "Hide value" : "Show value")
                     .help(revealed ? "Hide value" : "Show value")
                 }
-                AnimatedCopyButton(value: copyValue ?? value, accessibilityName: localizesTitle ? L10n.string(title) : title)
+                AnimatedCopyButton(
+                    value: copyValue ?? value,
+                    accessibilityName: displayedTitle,
+                    authorize: authorizeCopy
+                )
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
             }
         }
         #else
         VStack(alignment: .leading, spacing: 7) {
-            Text(localizesTitle ? L10n.string(title) : title)
+            Text(displayedTitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack {
-                Text(revealed ? value : String(repeating: "•", count: max(10, min(value.count, 18))))
+                Text(revealed ? value : concealedText(bulletCount: max(10, min(value.count, 18))))
                     .font(.body.monospaced())
                     .lineLimit(1)
                 Spacer()
-                if let toggleReveal {
-                    Button(action: toggleReveal) {
+                if toggleReveal != nil {
+                    Button(action: requestToggle) {
                         Image(systemName: revealed ? "eye.slash" : "eye")
                     }
                     .buttonStyle(.borderless)
                 }
                 AnimatedCopyButton(
                     value: copyValue ?? value,
-                    accessibilityName: localizesTitle ? L10n.string(title) : title
+                    accessibilityName: displayedTitle,
+                    authorize: authorizeCopy
                 )
                     .buttonStyle(.borderless)
             }
