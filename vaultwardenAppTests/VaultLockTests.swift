@@ -91,6 +91,61 @@ final class VaultLockTests: XCTestCase {
     }
     #endif
 
+    func testSensitiveActionRequiresAuthenticationWhenEnabled() async throws {
+        let recorder = SensitivePromptRecorder()
+        let store = try await connectedStore(LockTestService(), sensitiveAuthenticate: { reason, passcode in
+            recorder.prompts.append((reason, passcode))
+            return recorder.result
+        })
+        store.settings.requireBiometricForSensitiveActions = true
+        store.settings.devicePasscodeFallback = true
+        let denied = await store.authorizeSensitiveAction(reason: "Reveal vault secret")
+        XCTAssertFalse(denied)
+        recorder.result = true
+        let allowed = await store.authorizeSensitiveAction(reason: "Reveal vault secret")
+        XCTAssertTrue(allowed)
+        XCTAssertEqual(recorder.prompts.count, 2)
+        XCTAssertEqual(recorder.prompts.first?.0, "Reveal vault secret")
+        XCTAssertEqual(recorder.prompts.first?.1, true)
+    }
+
+    func testSensitiveActionSkipsPromptWhenSettingIsOff() async throws {
+        let recorder = SensitivePromptRecorder()
+        let store = try await connectedStore(LockTestService(), sensitiveAuthenticate: { reason, passcode in
+            recorder.prompts.append((reason, passcode))
+            return false
+        })
+        store.settings.requireBiometricForSensitiveActions = false
+        let allowed = await store.authorizeSensitiveAction(reason: "Copy vault secret")
+        XCTAssertTrue(allowed)
+        XCTAssertTrue(recorder.prompts.isEmpty)
+    }
+
+    func testSensitiveActionIsRejectedWhileLocked() async throws {
+        let recorder = SensitivePromptRecorder()
+        let store = try await connectedStore(LockTestService(), sensitiveAuthenticate: { reason, passcode in
+            recorder.prompts.append((reason, passcode))
+            return true
+        })
+        store.settings.requireBiometricForSensitiveActions = false
+        store.lock(requestAutomaticUnlock: false)
+        let allowed = await store.authorizeSensitiveAction(reason: "Copy vault secret")
+        XCTAssertFalse(allowed)
+        XCTAssertTrue(recorder.prompts.isEmpty)
+    }
+
+    func testSensitiveActionIsRejectedIfVaultLocksDuringPrompt() async throws {
+        let recorder = SensitivePromptRecorder()
+        let store = try await connectedStore(LockTestService(), sensitiveAuthenticate: { _, _ in
+            recorder.store?.lock(requestAutomaticUnlock: false)
+            return true
+        })
+        recorder.store = store
+        store.settings.requireBiometricForSensitiveActions = true
+        let allowed = await store.authorizeSensitiveAction(reason: "Reveal vault secret")
+        XCTAssertFalse(allowed)
+    }
+
     func testQuickCopyRejectsLockedArchivedAndRestrictedItems() async throws {
         let store = try await connectedStore(LockTestService())
         var item = try XCTUnwrap(store.items.first)
@@ -113,10 +168,14 @@ final class VaultLockTests: XCTestCase {
     }
     private func connectedStore(
         _ service: LockTestService,
-        authenticate: @escaping @MainActor @Sendable () async -> Bool = { false }
+        authenticate: @escaping @MainActor @Sendable () async -> Bool = { false },
+        sensitiveAuthenticate: @escaping @MainActor @Sendable (String, Bool) async -> Bool = { _, _ in false }
     ) async throws -> AppStore {
         let defaults = UserDefaults(suiteName: "vault-lock-\(UUID().uuidString)")!
-        let store = AppStore(vaultwardenService: service, settingsDefaults: defaults, loginApprovalAuthenticator: authenticate)
+        let store = AppStore(
+            vaultwardenService: service, settingsDefaults: defaults,
+            loginApprovalAuthenticator: authenticate, sensitiveActionAuthenticator: sensitiveAuthenticate
+        )
         store.settings.syncOnOpen = false
         try await store.connect(serverURL: "https://example.com", email: "test@example.com", masterPassword: "test")
         return store
@@ -662,4 +721,11 @@ private actor LockTestService: VaultwardenService {
     func deleteSend(id: UUID, session: AuthenticatedSession) async throws {
         throw CancellationError()
     }
+}
+
+@MainActor
+private final class SensitivePromptRecorder {
+    var prompts: [(String, Bool)] = []
+    var result = false
+    weak var store: AppStore?
 }

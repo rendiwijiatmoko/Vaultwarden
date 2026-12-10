@@ -105,11 +105,13 @@ struct AnimatedCopyButton: View {
     var fillsWidth = false
     var color: Color = .vaultBlue
     var copiedColor: Color = .vaultGreen
+    /// Optional gate, e.g. `AppStore.authorizeSensitiveAction`. Nothing is copied unless it returns true.
+    var authorize: (() async -> Bool)?
     @State private var copied = false
     @State private var copySequence = 0
 
     var body: some View {
-        Button(action: copy) {
+        Button(action: requestCopy) {
             Group {
                 if let title {
                     Label(
@@ -130,6 +132,17 @@ struct AnimatedCopyButton: View {
                 ? L10n.format("%@ copied", L10n.string(accessibilityName))
                 : L10n.format("Copy %@", L10n.string(accessibilityName))
         )
+    }
+
+    private func requestCopy() {
+        guard let authorize else {
+            copy()
+            return
+        }
+        Task { @MainActor in
+            guard await authorize() else { return }
+            copy()
+        }
     }
 
     private func copy() {

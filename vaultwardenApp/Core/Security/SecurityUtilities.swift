@@ -46,6 +46,13 @@ enum BiometricAuthenticator {
         return context.biometryType
     }
 
+    /// Like `authenticate`, but falls back to the device passcode when no biometrics
+    /// are enrolled, so the setting cannot lock users out of their own secrets.
+    static func authenticateForSensitiveAction(reason: String, allowPasscode: Bool) async -> Bool {
+        let biometricsAvailable = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return await authenticate(reason: reason, allowPasscode: allowPasscode || !biometricsAvailable)
+    }
+
     static func authenticate(reason: String, allowPasscode: Bool = false) async -> Bool {
         guard UnlockPresentationPolicy.isAllowed, !Task.isCancelled else { return false }
         let context = LAContext()
