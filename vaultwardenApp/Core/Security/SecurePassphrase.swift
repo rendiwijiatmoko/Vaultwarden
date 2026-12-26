@@ -7,7 +7,7 @@ import Foundation
 nonisolated enum SecurePassphrase {
     /// Limits enforced by the SDK's `PassphraseGeneratorRequest`.
     static let wordCountRange = 3...20
-    static let defaultWordCount = 5
+    static let defaultWordCount = 6
     static let bitsPerWord = log2(7_776.0)
 
     static func generate(

@@ -34,6 +34,11 @@ final class SecurePassphraseTests: XCTestCase {
         XCTAssertEqual(phrase.filter(\.isNumber).count, 1)
     }
 
+    func testDefaultPassphraseIsStrong() {
+        let bits = SecurePassphrase.entropyBits(wordCount: SecurePassphrase.defaultWordCount)
+        XCTAssertEqual(GeneratedSecretStrength(entropyBits: bits), .strong)
+    }
+
     func testStrengthIsDerivedFromEntropy() {
         func passphrase(_ words: Int) -> GeneratedSecretStrength {
             GeneratedSecretStrength(entropyBits: SecurePassphrase.entropyBits(wordCount: words))
