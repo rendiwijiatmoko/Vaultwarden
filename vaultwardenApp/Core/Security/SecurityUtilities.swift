@@ -61,11 +61,21 @@ enum BiometricAuthenticator {
     }
 }
 
+/// Strength label for generated secrets, derived from entropy rather than length alone.
+nonisolated enum GeneratedSecretStrength: Equatable {
+    case weak, good, strong
+
+    init(entropyBits: Double) {
+        self = entropyBits >= 75 ? .strong : (entropyBits >= 50 ? .good : .weak)
+    }
+}
+
 enum PasswordGenerator {
     private static let lowercase = Array("abcdefghijkmnopqrstuvwxyz")
     private static let uppercase = Array("ABCDEFGHJKLMNPQRSTUVWXYZ")
     private static let numbers = Array("23456789")
     private static let symbols = Array("!@#$%^&*+-=_?")
+    /// Only used for non-secret username suggestions, never for passphrases.
     private static let words = ["anchor", "amber", "bamboo", "beacon", "cedar", "cloud", "coral", "ember", "falcon", "forest", "harbor", "indigo", "island", "jungle", "lantern", "lotus", "mango", "meadow", "nebula", "ocean", "olive", "orbit", "pebble", "river", "saffron", "silent", "silver", "summit", "tiger", "velvet"]
 
     static func password(length: Int, uppercase: Bool, numbers: Bool, symbols: Bool) -> String {
@@ -77,12 +87,24 @@ enum PasswordGenerator {
         return String((0..<max(length, 4)).compactMap { _ in source.randomElement() })
     }
 
+    /// Delegates to the SDK's EFF-wordlist generator. Returns an empty string only if
+    /// the SDK rejects the request; it never falls back to a smaller wordlist.
     static func passphrase(wordCount: Int, separator: String, capitalize: Bool, includeNumber: Bool) -> String {
-        var result = (0..<max(wordCount, 3)).compactMap { _ in words.randomElement() }
-        if capitalize { result = result.map { $0.capitalized } }
-        var phrase = result.joined(separator: separator)
-        if includeNumber { phrase += separator + String(Int.random(in: 10...99)) }
-        return phrase
+        (try? SecurePassphrase.generate(
+            wordCount: wordCount,
+            separator: separator,
+            capitalize: capitalize,
+            includeNumber: includeNumber
+        )) ?? ""
+    }
+
+    /// Entropy of a generated password, from its length and the enabled character sets.
+    static func passwordEntropyBits(length: Int, uppercase: Bool, numbers: Bool, symbols: Bool) -> Double {
+        var alphabet = lowercase.count
+        if uppercase { alphabet += self.uppercase.count }
+        if numbers { alphabet += self.numbers.count }
+        if symbols { alphabet += self.symbols.count }
+        return Double(max(length, 4)) * log2(Double(alphabet))
     }
 
     static func username() -> String {
