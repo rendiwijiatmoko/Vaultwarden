@@ -11,6 +11,8 @@
 		A1B2C3D4E5F6000000000003 /* VaultAutoFillExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000004 /* VaultAutoFillExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A1B2C3D4E5F6000000000012 /* ../vaultwardenApp/Core/Autofill/AutoFillSharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000013 /* ../vaultwardenApp/Core/Autofill/AutoFillSharedVault.swift */; };
 		A1B2C3D4E5F6000000000014 /* ../vaultwardenApp/Core/Autofill/AutoFillPasskeySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000015 /* ../vaultwardenApp/Core/Autofill/AutoFillPasskeySupport.swift */; };
+		A1B2C3D4E5F6000000000032 /* ../vaultwardenApp/Core/Autofill/PublicSuffixList.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000033 /* ../vaultwardenApp/Core/Autofill/PublicSuffixList.swift */; };
+		A1B2C3D4E5F6000000000034 /* ../vaultwardenApp/Core/Autofill/public_suffix_list.dat in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000035 /* ../vaultwardenApp/Core/Autofill/public_suffix_list.dat */; };
 		A1B2C3D4E5F6000000000016 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000017 /* PrivacyInfo.xcprivacy */; };
 		A1B2C3D4E5F6000000000018 /* ../vaultwardenApp/Core/Localization/Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000019 /* ../vaultwardenApp/Core/Localization/Localization.swift */; };
 		A1B2C3D4E5F600000000001A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000001B /* Localizable.xcstrings */; };
@@ -60,6 +62,8 @@
 		A1B2C3D4E5F6000000000006 /* VaultAutoFillExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VaultAutoFillExtension.entitlements; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000013 /* ../vaultwardenApp/Core/Autofill/AutoFillSharedVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../vaultwardenApp/Core/Autofill/AutoFillSharedVault.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000015 /* ../vaultwardenApp/Core/Autofill/AutoFillPasskeySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../vaultwardenApp/Core/Autofill/AutoFillPasskeySupport.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000033 /* ../vaultwardenApp/Core/Autofill/PublicSuffixList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../vaultwardenApp/Core/Autofill/PublicSuffixList.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000035 /* ../vaultwardenApp/Core/Autofill/public_suffix_list.dat */ = {isa = PBXFileReference; lastKnownFileType = text; path = ../vaultwardenApp/Core/Autofill/public_suffix_list.dat; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000017 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000019 /* ../vaultwardenApp/Core/Localization/Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../vaultwardenApp/Core/Localization/Localization.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F600000000001B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -148,6 +152,8 @@
 				A1B2C3D4E5F6000000000002 /* CredentialProviderViewController.swift */,
 				A1B2C3D4E5F6000000000013 /* ../vaultwardenApp/Core/Autofill/AutoFillSharedVault.swift */,
 				A1B2C3D4E5F6000000000015 /* ../vaultwardenApp/Core/Autofill/AutoFillPasskeySupport.swift */,
+				A1B2C3D4E5F6000000000033 /* ../vaultwardenApp/Core/Autofill/PublicSuffixList.swift */,
+				A1B2C3D4E5F6000000000035 /* ../vaultwardenApp/Core/Autofill/public_suffix_list.dat */,
 				A1B2C3D4E5F6000000000019 /* ../vaultwardenApp/Core/Localization/Localization.swift */,
 				A1B2C3D4E5F6000000000022 /* ../vaultwardenApp/Core/Networking/APIModels.swift */,
 				A1B2C3D4E5F6000000000023 /* ../vaultwardenApp/Core/Networking/SyncModels.swift */,
@@ -330,6 +336,7 @@
 				A1B2C3D4E5F600000000001A /* Localizable.xcstrings in Resources */,
 				A1B2C3D4E5F600000000001C /* InfoPlist.xcstrings in Resources */,
 				A1B2C3D4E5F6000000000016 /* PrivacyInfo.xcprivacy in Resources */,
+				A1B2C3D4E5F6000000000034 /* ../vaultwardenApp/Core/Autofill/public_suffix_list.dat in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -357,6 +364,7 @@
 				A1B2C3D4E5F6000000000001 /* CredentialProviderViewController.swift in Sources */,
 				A1B2C3D4E5F6000000000012 /* ../vaultwardenApp/Core/Autofill/AutoFillSharedVault.swift in Sources */,
 				A1B2C3D4E5F6000000000014 /* ../vaultwardenApp/Core/Autofill/AutoFillPasskeySupport.swift in Sources */,
+				A1B2C3D4E5F6000000000032 /* ../vaultwardenApp/Core/Autofill/PublicSuffixList.swift in Sources */,
 				A1B2C3D4E5F6000000000018 /* ../vaultwardenApp/Core/Localization/Localization.swift in Sources */,
 				A1B2C3D4E5F6000000000020 /* ../vaultwardenApp/Core/Networking/APIModels.swift in Sources */,
 				A1B2C3D4E5F6000000000021 /* ../vaultwardenApp/Core/Networking/SyncModels.swift in Sources */,
