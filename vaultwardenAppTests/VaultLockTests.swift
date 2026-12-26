@@ -494,7 +494,10 @@ private actor LockTestService: VaultwardenService {
  
     }
 
-    func executeMutation(_ mutation: PreparedVaultMutation, session: AuthenticatedSession) async throws {
+    func executeMutation(
+        _ mutation: PreparedVaultMutation,
+        session: AuthenticatedSession
+    ) async throws -> VaultMutationReceipt? {
         throw CancellationError()
     }
 
