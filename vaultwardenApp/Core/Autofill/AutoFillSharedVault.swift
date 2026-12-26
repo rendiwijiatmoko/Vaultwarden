@@ -287,7 +287,7 @@ nonisolated struct AutoFillCredentialRecord: Codable, Hashable, Identifiable, Se
     private static func resource(_ value: String) -> (host: String, port: Int?)? {
         let candidate = value.contains("://") ? value : "https://\(value)"
         guard let components = URLComponents(string: candidate),
-              let host = components.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")),
+              let host = components.encodedHost?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")),
               !host.isEmpty else { return nil }
         return (host, components.port)
     }
@@ -298,13 +298,7 @@ nonisolated struct AutoFillCredentialRecord: Codable, Hashable, Identifiable, Se
 
     private static func registrableDomain(_ host: String) -> String {
         if isIPAddress(host) { return host }
-        let labels = host.split(separator: ".").map(String.init)
-        guard labels.count > 2 else { return host }
-        let twoLabelSuffix = labels.suffix(2).joined(separator: ".")
-        if commonTwoLabelPublicSuffixes.contains(twoLabelSuffix), labels.count >= 3 {
-            return labels.suffix(3).joined(separator: ".")
-        }
-        return labels.suffix(2).joined(separator: ".")
+        return PublicSuffixList.shared?.registrableDomain(of: host) ?? host
     }
 
     private static func isIPAddress(_ host: String) -> Bool {
@@ -315,15 +309,6 @@ nonisolated struct AutoFillCredentialRecord: Codable, Hashable, Identifiable, Se
             return (0...255).contains(number)
         }
     }
-
-    private static let commonTwoLabelPublicSuffixes: Set<String> = [
-        "ac.id", "co.id", "go.id", "or.id", "sch.id", "web.id",
-        "ac.uk", "co.uk", "gov.uk", "org.uk",
-        "com.au", "net.au", "org.au", "edu.au",
-        "co.jp", "ne.jp", "or.jp", "co.kr", "com.br", "com.cn",
-        "com.hk", "com.mx", "com.my", "com.ph", "com.sg", "com.tr",
-        "co.in", "co.nz", "co.za"
-    ]
 }
 
 nonisolated enum AutoFillItemType: String, Codable, Hashable, Sendable {

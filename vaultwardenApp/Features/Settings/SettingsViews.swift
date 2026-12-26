@@ -841,6 +841,10 @@ private struct LicensesView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+            Section("Public Suffix List") {
+                LabeledContent("License", value: "MPL 2.0")
+                Link("Upstream Source", destination: URL(string: "https://publicsuffix.org/list/")!)
+            }
             Section("Vaultwarden") {
                 Text("The Vaultwarden server is not bundled or redistributed by this app. The app communicates with a server chosen by the user.")
             }
