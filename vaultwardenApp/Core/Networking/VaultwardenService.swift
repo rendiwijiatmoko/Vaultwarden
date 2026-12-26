@@ -2,7 +2,7 @@ import BitwardenSdk
 import Foundation
 
 /// Network/crypto boundary. UI code receives only an opaque Keychain reference, never bearer tokens or keys.
-nonisolated protocol VaultwardenService: Sendable {
+nonisolated protocol VaultwardenService: VaultMutationService {
     func discover(serverURL: URL) async throws -> ServerConfiguration
     func login(
         serverURL: URL,
@@ -21,8 +21,6 @@ nonisolated protocol VaultwardenService: Sendable {
     func refreshEncryptedCache(session: AuthenticatedSession) async throws
     func clearEncryptedCache(session: AuthenticatedSession) async throws
     func publishAutoFillIndex(snapshot: DecryptedVaultSnapshot, session: AuthenticatedSession) async
-    func executeMutation(_ mutation: PreparedVaultMutation, session: AuthenticatedSession) async throws
-    func rebaseMutation(_ mutation: PreparedVaultMutation, session: AuthenticatedSession) async throws -> PreparedVaultMutation
     func prepareSaveCipher(
         item: VaultItem,
         existing: RemoteCipherState?,
@@ -508,15 +506,19 @@ struct DefaultVaultwardenService: VaultwardenService {
         )
     }
 
-    func executeMutation(_ mutation: PreparedVaultMutation, session: AuthenticatedSession) async throws {
+    func executeMutation(
+        _ mutation: PreparedVaultMutation,
+        session: AuthenticatedSession
+    ) async throws -> VaultMutationReceipt? {
         do {
-            _ = try await authenticatedResponse(
+            let (data, _) = try await authenticatedResponse(
                 session: session,
                 method: mutation.method,
                 path: mutation.path,
                 body: mutation.body,
                 requestID: mutation.id.uuidString.lowercased()
             )
+            return try? BitwardenJSONDecoder.make().decode(VaultMutationReceipt.self, from: data)
         } catch let error as VaultwardenServiceError {
             if Self.isArchiveMutation(mutation),
                case let .serverRejected(status, _) = error,

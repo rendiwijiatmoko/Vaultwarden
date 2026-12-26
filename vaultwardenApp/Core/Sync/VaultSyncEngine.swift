@@ -24,11 +24,21 @@ nonisolated struct SyncFlushResult: Sendable {
     }
 }
 
-actor VaultSyncEngine {
-    private let service: any VaultwardenService
-    private let queue: SyncMutationQueue
+nonisolated protocol VaultMutationService: Sendable {
+    func executeMutation(
+        _ mutation: PreparedVaultMutation,
+        session: AuthenticatedSession
+    ) async throws -> VaultMutationReceipt?
+    func rebaseMutation(_ mutation: PreparedVaultMutation, session: AuthenticatedSession) async throws -> PreparedVaultMutation
+}
 
-    init(service: any VaultwardenService, queue: SyncMutationQueue = SyncMutationQueue()) {
+actor VaultSyncEngine {
+    private let service: any VaultMutationService
+    private let queue: SyncMutationQueue
+    private var isFlushing = false
+    private var waitingFlushes: [CheckedContinuation<Void, Never>] = []
+
+    init(service: any VaultMutationService, queue: SyncMutationQueue = SyncMutationQueue()) {
         self.service = service
         self.queue = queue
     }
@@ -61,52 +71,61 @@ actor VaultSyncEngine {
     }
 
     func flush(session: AuthenticatedSession) async -> SyncFlushResult {
+        await beginFlush()
+        defer { endFlush() }
         var result = SyncFlushResult()
-        let ready: [PreparedVaultMutation]
-        do {
-            ready = try await queue.ready(reference: session.tokenReference)
-        } catch {
-            result.failed += 1
-            result.failureMessages.append("The encrypted offline queue could not be read.")
-            return result
-        }
+        var attempted: Set<UUID> = []
 
-        for var mutation in ready {
-            if Task.isCancelled { break }
+        while !Task.isCancelled {
+            var mutation: PreparedVaultMutation
             do {
-                try await service.executeMutation(mutation, session: session)
-                try await queue.remove(id: mutation.id, reference: session.tokenReference)
+                guard let next = try await queue.claimNext(
+                    reference: session.tokenReference, excluding: attempted
+                ) else { break }
+                mutation = next
+            } catch {
+                result.failed += 1
+                result.failureMessages.append("The encrypted offline queue could not be read.")
+                break
+            }
+            attempted.insert(mutation.id)
+
+            do {
+                let receipt: VaultMutationReceipt?
+                do {
+                    receipt = try await service.executeMutation(mutation, session: session)
+                } catch where Self.isRevisionConflict(error) && mutation.revisionRetryCount < 2 {
+                    mutation = try await service.rebaseMutation(mutation, session: session)
+                    mutation.revisionRetryCount += 1
+                    mutation.nextAttemptAt = Date()
+                    try await queue.update(mutation)
+                    receipt = try await service.executeMutation(mutation, session: session)
+                }
+                try await queue.complete(mutation, receipt: receipt)
                 result.completed += 1
                 result.completedMutationIDs.append(mutation.id)
             } catch {
-                if Self.isRevisionConflict(error), mutation.revisionRetryCount < 2 {
-                    do {
-                        mutation = try await service.rebaseMutation(mutation, session: session)
-                        mutation.revisionRetryCount += 1
-                        mutation.nextAttemptAt = Date()
-                        try await queue.update(mutation)
-                        try await service.executeMutation(mutation, session: session)
-                        try await queue.remove(id: mutation.id, reference: session.tokenReference)
-                        result.completed += 1
-                        result.completedMutationIDs.append(mutation.id)
-                        continue
-                    } catch {
-                        if Self.isRevisionConflict(error) {
-                            mutation.state = .conflicted
-                            mutation.lastError = error.localizedDescription
-                            try? await queue.update(mutation)
-                            result.conflicted += 1
-                            result.failureMessages.append(error.localizedDescription)
-                            continue
-                        }
-                        await deferOrFail(error: error, mutation: &mutation, result: &result)
-                        continue
-                    }
-                }
                 await deferOrFail(error: error, mutation: &mutation, result: &result)
             }
         }
         return result
+    }
+
+    /// Flushes run one at a time so the same change is never uploaded twice.
+    private func beginFlush() async {
+        guard isFlushing else {
+            isFlushing = true
+            return
+        }
+        await withCheckedContinuation { waitingFlushes.append($0) }
+    }
+
+    private func endFlush() {
+        if waitingFlushes.isEmpty {
+            isFlushing = false
+        } else {
+            waitingFlushes.removeFirst().resume()
+        }
     }
 
     private func deferOrFail(
@@ -136,7 +155,7 @@ actor VaultSyncEngine {
             result.failed += 1
             result.failureMessages.append(error.localizedDescription)
         }
-        try? await queue.update(mutation)
+        try? await queue.release(mutation)
     }
 
     private nonisolated static func isUnsupportedArchiveFailure(_ error: Error) -> Bool {
